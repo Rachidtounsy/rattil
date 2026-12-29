@@ -33,6 +33,7 @@ app.use('/api', (req, res, next) => {
 const SESSION_DAYS = 365; // الجلسة سنة كاملة وتتجدد مع الاستعمال
 const cookieOpts = (req, maxAge) => ({ httpOnly: true, sameSite: 'lax', secure: PROD || req.secure, path: '/', maxAge });
 function parseCookies(req) { const o = {}; (req.headers.cookie || '').split(';').forEach((p) => { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim()); }); return o; }
+const clientIp = (req) => (SERVERLESS && req.get('x-nf-client-connection-ip')) || req.ip;
 const hits = new Map();
 function limited(key, max, windowMs) {
   const now = Date.now(); const arr = (hits.get(key) || []).filter((t) => now - t < windowMs);
@@ -84,7 +85,8 @@ async function startSession(req, res, userId) {
 
 // ───────── التسجيل والدخول ─────────
 app.post('/api/register', wrap(async (req, res) => {
-  if (limited('reg:' + req.ip, 8, 3600e3)) return res.status(429).json({ error: 'too_many' });
+  // الحد مرتفع لأن شبكات الهاتف والمساجد والمدارس تُخرج أشخاصًا كثيرين من عنوان واحد
+  if (limited('reg:' + clientIp(req), 60, 3600e3)) return res.status(429).json({ error: 'too_many' });
   const name = String(req.body.name || '').trim().replace(/\s+/g, ' ');
   const phone = sec.normPhone(req.body.phone);
   const { password, password2 } = req.body;
@@ -101,7 +103,7 @@ app.post('/api/register', wrap(async (req, res) => {
 
 app.post('/api/login', wrap(async (req, res) => {
   const phone = sec.normPhone(req.body.phone);
-  if (limited('login:' + req.ip, 20, 600e3) || limited('loginp:' + phone, 10, 600e3)) return res.status(429).json({ error: 'too_many', message: 'محاولات كثيرة، أعد المحاولة بعد قليل.' });
+  if (limited('login:' + clientIp(req), 100, 600e3) || limited('loginp:' + phone, 10, 600e3)) return res.status(429).json({ error: 'too_many', message: 'محاولات كثيرة، أعد المحاولة بعد قليل.' });
   const u = (await get('SELECT * FROM users WHERE phone_hash=?', sec.blindIndex(phone)));
   if (!u || typeof req.body.password !== 'string' || !sec.verifyPassword(req.body.password, u.pass_hash)) return res.status(401).json({ error: 'bad_credentials', message: 'الرقم أو كلمة السر غير صحيحين.' });
   await startSession(req, res, u.id);
@@ -182,8 +184,9 @@ const hifzMap = async (uid) => { const m = {}; for (const r of (await all('SELEC
 
 app.get('/api/catalog', needActive, wrap(async (req, res) => {
   const pm = await progressMap(req.user.id), hm = await hifzMap(req.user.id);
+  const last = await get('SELECT topic_id FROM progress WHERE user_id=? ORDER BY updated_at DESC LIMIT 1', req.user.id);
   res.json({
-    passScore: PASS_SCORE, levelTitles: LEVEL_TITLES,
+    passScore: PASS_SCORE, levelTitles: LEVEL_TITLES, last: last ? last.topic_id : null,
     sections: sections.map((s) => ({
       id: s.id, name: s.name, icon: s.icon, color: s.color, desc: s.desc, kind: s.kind || 'quiz',
       topics: s.topics.map((t) => ({ id: t.id, name: t.name, icon: t.icon, desc: t.desc, stage: t.stage, stageSub: t.stageSub, levels: pm[t.id] || Array(10).fill(null) })),

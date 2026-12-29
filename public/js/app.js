@@ -19,10 +19,13 @@
   const TYPE_LABEL = { mcq: 'اختيار من متعدد', tf: 'صح أم خطأ', rev: 'اختر السؤال المناسب', fill: 'أكمل الفراغات', order: 'رتّب الكلمات', word: 'رتّب الحروف', match: 'صِل بين العبارات' };
 
   // ───────── أدوات ─────────
+  const ERR_AR = { too_many: 'محاولات كثيرة، أعد المحاولة بعد قليل.', login_required: 'سجّل الدخول أولًا.', locked: 'أكمل المرحلة السابقة أولًا.', not_found: 'الصفحة غير موجودة.', admin_only: 'هذه الصفحة للمشرف فقط.', server_error: 'خلل مؤقت في الخادم. أعد المحاولة بعد قليل.', db_error: 'تعذّر الاتصال بقاعدة البيانات. أعد المحاولة بعد قليل.' };
   async function api(path, opts = {}) {
-    const r = await fetch('/api' + path, { method: opts.method || 'GET', headers: (opts.method && opts.method !== 'GET') || opts.body ? { 'content-type': 'application/json' } : {}, body: opts.body ? JSON.stringify(opts.body) : (opts.method && opts.method !== 'GET' ? '{}' : undefined), credentials: 'same-origin' });
+    let r;
+    try { r = await fetch('/api' + path, { method: opts.method || 'GET', headers: (opts.method && opts.method !== 'GET') || opts.body ? { 'content-type': 'application/json' } : {}, body: opts.body ? JSON.stringify(opts.body) : (opts.method && opts.method !== 'GET' ? '{}' : undefined), credentials: 'same-origin' }); }
+    catch { const e = new Error('لا يوجد اتصال بالإنترنت. تأكد من الشبكة ثم أعد المحاولة.'); e.status = 0; e.data = {}; throw e; }
     let data = {}; try { data = await r.json(); } catch { }
-    if (!r.ok) { const e = new Error(data.message || data.error || 'error'); e.status = r.status; e.data = data; throw e; }
+    if (!r.ok) { const e = new Error(data.message || ERR_AR[data.error] || 'حدث خطأ غير متوقع. أعد المحاولة بعد قليل.'); e.status = r.status; e.data = data; throw e; }
     return data;
   }
   let toastT; function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
@@ -46,8 +49,17 @@
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => { }));
 
   // ───────── الهيكل ─────────
-  function shell(body, active) {
-    const m = S.me;
+  function tabbar(active) {
+    if (!isActive() || active === 'quiz') return '';
+    const items = [['#/', '🏠', 'الرئيسية', 'home'], ['#/hifz', '🕯️', 'الحفظ', 'hifz']];
+    if (S.cfg.leaderboard || isAdmin()) items.push(['#/rank', '🏆', 'الشرف', 'rank']);
+    if (isAdmin()) items.push(['#/admin', '⚙️', 'الإدارة', 'admin']);
+    items.push(['#/me', '👤', 'حسابي', 'me']);
+    return `<nav class="tabbar" aria-label="التنقل">${items.map(([h, i, t, k]) => `<a href="${h}" class="${active === k ? 'on' : ''}" ${active === k ? 'aria-current="page"' : ''}><i aria-hidden="true">${i}</i>${t}</a>`).join('')}</nav>`;
+  }
+  function shell(body, active, keepScroll) {
+    const m = S.me; const y = window.scrollY;
+    document.body.classList.toggle('in', !!isActive()); document.body.classList.toggle('quizing', active === 'quiz');
     const link = (h, t, k) => `<a href="${h}" class="${active === k ? 'on' : ''}">${t}</a>`;
     let nav = link('#/', 'الرئيسية', 'home');
     if (isActive()) { nav += link('#/hifz', 'الحفظ', 'hifz'); if (S.cfg.leaderboard || isAdmin()) nav += link('#/rank', '🏆 لوحة الشرف', 'rank'); if (isAdmin()) nav += link('#/admin', 'الإدارة', 'admin'); nav += link('#/me', m.name.split(' ')[0], 'me'); }
@@ -59,33 +71,43 @@
       <nav class="nav">${nav}</nav></div></header>
     <main>${body}</main>
     <footer class="ftr"><div class="wrap">
-      <div><h4>رتّل</h4><p class="quran" style="margin:0">﴿وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا﴾</p><p class="small">منصة لتعلّم التجويد وعلوم القرآن والفقه والحديث والمعاملات، مع متابعة الحفظ بإشراف المسؤول.</p></div>
+      <div><h4>رتّل</h4><p class="quran" style="margin:0">﴿وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا﴾</p><p class="small">منصة لتعلّم التجويد وعلوم القرآن والفقه والحديث والمعاملات والسيرة، مع متابعة الحفظ بإشراف المسؤول.</p></div>
       <div><h4>الأقسام</h4>${(S.pub?.sections || []).map((s) => `<a href="${isActive() ? '#/sec/' + s.id : '#/register'}">${esc(s.icon)} ${esc(s.name)}</a>`).join('')}</div>
       <div><h4>روابط</h4><a href="#/">الرئيسية</a>${m ? '<a href="#/me">حسابي</a>' : '<a href="#/login">تسجيل الدخول</a><a href="#/register">إنشاء حساب</a>'}</div>
-      <div class="copy">${installBtn()}صُنع بمحبّة للقرآن الكريم — اللهم اجعله ربيع قلوبنا</div></div></footer>`;
-    window.scrollTo(0, 0);
+      <div class="copy">${installBtn()}صُنع بمحبّة للقرآن الكريم — اللهم اجعله ربيع قلوبنا</div></div></footer>${tabbar(active)}`;
+    window.scrollTo(0, keepScroll ? y : 0);
   }
-  const loading = () => { $app.innerHTML = '<div class="spin">… جارٍ التحميل</div>'; };
+  const loading = () => { $app.innerHTML = '<div class="spin"><span class="ring"></span>جارٍ التحميل…</div>'; };
   const sectionCard = (s, prog) => {
     const locked = !isActive();
     const href = locked ? (S.me ? '#/pending' : '#/register') : '#/sec/' + s.id;
     let foot = '';
     if (prog) { const pct = prog.total ? Math.round(prog.done / prog.total * 100) : 0; foot = `<div class="bar"><i style="width:${pct}%"></i></div><span>${prog.label}</span>`; }
-    else foot = `<span>${s.kind === 'hifz' ? s.topics + ' وحدة للحفظ' : s.topics + ' فروع × 10 مراحل'}</span>`;
+    else foot = `<span>${s.kind === 'hifz' ? s.topics + ' وحدة للحفظ' : s.topics + (s.topics > 10 ? ' فرعًا' : ' فروع') + ' × 10 مراحل'}</span>`;
     return `<a class="card sec ${esc(s.color)} ${locked ? 'locked' : ''}" href="${href}">
-      ${locked ? '<span class="lockbadge">🔒 بعد التفعيل</span>' : ''}<div class="medal">${esc(s.icon)}</div>
+      ${locked ? '<span class="lockbadge">' + (S.me ? '🔒 بانتظار التفعيل' : 'سجّل وابدأ') + '</span>' : ''}<div class="medal">${esc(s.icon)}</div>
       <h3>${esc(s.name)}</h3><p class="desc">${esc(s.desc)}</p><div class="foot">${foot}</div></a>`;
   };
 
   // ───────── الرئيسية ─────────
+  function nextStep() { // المرحلة التالية: بعد آخر مرحلة لعبها المستخدم، وإلا أول مرحلة
+    const all = S.cat.sections.flatMap((s) => s.topics.map((t) => ({ s, t })));
+    const firstOpen = (t) => t.levels.findIndex((b) => b == null || b < S.cfg.passScore);
+    let i = Math.max(0, all.findIndex((x) => x.t.id === S.cat.last));
+    for (let k = 0; k < all.length; k++) { const x = all[(i + k) % all.length]; const l = firstOpen(x.t); if (l >= 0) return { ...x, level: l + 1, started: !!S.cat.last }; }
+    return null;
+  }
   async function viewHome() {
     if (isActive()) { try { S.cat = await api('/catalog'); } catch { } }
     const tipDay = TIPS[Math.floor(Date.now() / 864e5) % TIPS.length];
-    const greet = isActive() ? `<p>مرحبًا بك يا <b>${esc(S.me.name.split(' ')[0])}</b>، واصل رحلتك من حيث توقفت.</p>` : '<p>ابدأ رحلتك مع كتاب الله: قواعد التجويد، علوم القرآن، الفقه، الحديث والمعاملات — اختبارات متدرجة، ومتابعة للحفظ، ولوحة شرف تحفّزك.</p>';
+    const greet = isActive() ? `<p>مرحبًا بك يا <b>${esc(S.me.name.split(' ')[0])}</b>، بارك الله في وقتك.</p>` : '<p>ابدأ رحلتك مع كتاب الله: قواعد التجويد، علوم القرآن، الفقه، الحديث، المعاملات والسيرة النبوية — اختبارات متدرجة، ومتابعة للحفظ، ولوحة شرف تحفّزك.</p>';
     let cta = '';
     if (!S.me) cta = '<a class="btn" href="#/register">أنشئ حسابك</a><a class="btn ghost" href="#/login">لدي حساب</a>';
     else if (!isActive()) cta = '<a class="btn" href="#/pending">حالة الحساب</a>';
-    else cta = '<a class="btn" href="#/sec/tajweed">متابعة التجويد</a><a class="btn ghost" href="#/hifz">متابعة الحفظ</a>';
+    else {
+      const n = S.cat && nextStep();
+      cta = n ? `<a class="cont" href="#/topic/${esc(n.t.id)}"><span class="ci">${esc(n.t.icon || n.s.icon)}</span><span class="ct"><small>${n.started ? 'تابع من حيث توقفت' : 'ابدأ من هنا'}</small><b>${esc(n.t.name)}</b><small>${esc(n.s.name)} · المرحلة ${n.level} من 10</small></span><span class="btn">${n.started ? 'تابع' : 'ابدأ'}</span></a>` : '<a class="btn" href="#/hifz">متابعة الحفظ</a>';
+    }
     const cards = (S.pub?.sections || []).map((s) => {
       let prog = null;
       if (S.cat) {
@@ -96,20 +118,20 @@
       return sectionCard(s, prog);
     }).join('');
     shell(`
-    <section class="hero"><div class="wrap">
+    <section class="hero ${isActive() ? 'mini' : ''}"><div class="wrap">
       <div><div class="ayah">﴿وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا﴾</div><h1>رتّل</h1>${greet}<div class="actions">${cta}</div></div>
       <div class="arch">${STAR8}<div class="cap">اقرأ</div></div></div></section>
     <div class="wrap">
       ${S.me && !isActive() ? `<div class="note warn" style="margin-top:-40px;position:relative">${S.me.status === 'blocked' ? 'تم إيقاف حسابك. تواصل مع المسؤول.' : 'حسابك في انتظار التفعيل من المسؤول.'}</div>` : ''}
       <div class="section-title"><svg class="ornament" viewBox="0 0 64 64"><g fill="#c8962e"><rect x="14" y="14" width="36" height="36"/><rect x="14" y="14" width="36" height="36" transform="rotate(45 32 32)"/></g></svg><h2>بطائق التعلّم</h2></div>
       <div class="cards">${cards}</div>
-      <div class="section-title"><svg class="ornament" viewBox="0 0 64 64"><g fill="#c8962e"><rect x="14" y="14" width="36" height="36"/><rect x="14" y="14" width="36" height="36" transform="rotate(45 32 32)"/></g></svg><h2>كيف تعمل المنصة؟</h2></div>
+      ${isActive() ? '' : `<div class="section-title"><h2>كيف تعمل المنصة؟</h2></div>
       <div class="steps">
         <div class="step"><b>أنشئ حسابك</b><p class="small muted" style="margin:.3em 0 0">بالاسم ورقم الهاتف وكلمة سر فقط، وتدخل مباشرة وتبدأ التعلّم.</p></div>
         <div class="step"><b>افتح بطائقك</b><p class="small muted" style="margin:.3em 0 0">كل قسم فيه فروع، وكل فرع فيه عشر مراحل، وكل مرحلة عشرة أسئلة متنوعة.</p></div>
         <div class="step"><b>اجتز المرحلة</b><p class="small muted" style="margin:.3em 0 0">حقّق ${S.cfg.passScore} من 10 لتفتح المرحلة التالية، وتزداد الصعوبة تدريجيًا.</p></div>
         <div class="step"><b>تابع حفظك</b><p class="small muted" style="margin:.3em 0 0">يحدّد المسؤول حالة محفوظك: لم يبدأ، قيد الحفظ، أو محفوظ.</p></div>
-      </div>
+      </div>`}
       <div class="section-title"><svg class="ornament" viewBox="0 0 64 64"><g fill="#c8962e"><rect x="14" y="14" width="36" height="36"/><rect x="14" y="14" width="36" height="36" transform="rotate(45 32 32)"/></g></svg><h2>نصائح</h2></div>
       <div class="tips"><div class="tip today"><b>نصيحة اليوم · ${esc(tipDay[0])}</b>${esc(tipDay[1])}</div>${TIPS.filter((t) => t !== tipDay).slice(0, 3).map((t) => `<div class="tip"><b>${esc(t[0])}</b>${esc(t[1])}</div>`).join('')}</div>
     </div>`, 'home');
@@ -119,23 +141,27 @@
   function viewAuth(mode) {
     const reg = mode === 'register';
     shell(`<div class="wrap"><div class="auth">
-      <div class="top"><h2>${reg ? 'إنشاء حساب جديد' : 'تسجيل الدخول'}</h2><div class="small">${reg ? 'الاسم ورقم الهاتف فقط' : 'أهلًا بعودتك'}</div></div>
+      <div class="top"><h2>${reg ? 'إنشاء حساب جديد' : 'تسجيل الدخول'}</h2><div class="small">${reg ? 'الاسم ورقم الهاتف فقط' : 'أدخل رقمك وكلمة السر'}</div></div>
       <div class="tabs"><a href="#/login" class="${reg ? '' : 'on'}">دخول</a><a href="#/register" class="${reg ? 'on' : ''}">حساب جديد</a></div>
       <form class="f" id="authf" autocomplete="on">
         ${reg ? '<label class="l">الاسم الكامل<input class="i" name="name" required minlength="3" maxlength="60" autocomplete="name"></label>' : ''}
         <label class="l">رقم الهاتف<input class="i" name="phone" inputmode="tel" dir="ltr" required placeholder="06XXXXXXXX" autocomplete="tel"></label>
-        <label class="l">كلمة السر<input class="i" type="password" name="password" required minlength="6" autocomplete="${reg ? 'new-password' : 'current-password'}"></label>
+        <label class="l">كلمة السر${reg ? ' <span class="muted small">(6 أحرف أو أرقام على الأقل)</span>' : ''}<input class="i" type="password" name="password" required minlength="6" autocomplete="${reg ? 'new-password' : 'current-password'}"></label>
         ${reg ? '<label class="l">تأكيد كلمة السر<input class="i" type="password" name="password2" required minlength="6" autocomplete="new-password"></label>' : ''}
-        <div class="err" id="err" hidden></div>
+        <label class="show"><input type="checkbox" id="showpw"> إظهار كلمة السر</label>
+        <div class="err" id="err" role="alert" hidden></div>
         <button class="btn green block" type="submit">${reg ? 'إنشاء الحساب' : 'دخول'}</button>
         ${reg ? '' : '<p class="small muted center" style="margin:0">نسيت كلمة السر؟ تواصل مع المسؤول ليعطيك كلمة سر جديدة.</p>'}
       </form></div></div>`, reg ? 'register' : 'login');
+    document.getElementById('showpw').onchange = (e) => document.querySelectorAll('#authf [name^=password]').forEach((i) => { i.type = e.target.checked ? 'text' : 'password'; });
     document.getElementById('authf').onsubmit = async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const err = document.getElementById('err'); err.hidden = true;
+      if (reg && f.password !== f.password2) { err.textContent = 'كلمتا السر غير متطابقتين.'; err.hidden = false; return; }
+      const sb = e.target.querySelector('[type=submit]'); sb.disabled = true;
       try {
         if (reg) { await api('/register', { method: 'POST', body: f }); try { await api('/login', { method: 'POST', body: { phone: f.phone, password: f.password } }); await loadMe(); } catch { } go(isActive() ? '#/' : '#/pending'); }
         else { await api('/login', { method: 'POST', body: f }); await loadMe(); go(isActive() ? '#/' : '#/pending'); }
-      } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+      } catch (ex) { err.textContent = ex.message; err.hidden = false; sb.disabled = false; }
     };
   }
   function viewPending() {
@@ -161,8 +187,8 @@
     } else body = `<div class="topics" style="margin-top:20px">${s.topics.map(card).join('')}</div>`;
     const total = s.topics.length * 10, done = s.topics.reduce((a, t) => a + passedCount(t.levels), 0);
     shell(`<div class="wrap page"><div class="crumbs"><a href="#/">الرئيسية</a> ‹ <span>${esc(s.name)}</span></div>
-      <div class="sec ${esc(s.color)}" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">${esc(s.icon)} ${esc(s.name)}</h2><div class="bar" style="min-width:160px"><i style="width:${Math.round(done / total * 100)}%"></i></div><b>${done}/${total}</b></div>
-      <p class="muted">${esc(s.desc)}</p>${body}</div>`, '');
+      <h2 style="margin-bottom:2px">${esc(s.icon)} ${esc(s.name)}</h2><p class="muted" style="margin:0 0 10px">${esc(s.desc)}</p>
+      <div class="sechead"><div class="bar"><i style="width:${Math.round(done / total * 100)}%"></i></div><b>${done} من ${total} مرحلة</b></div>${body}</div>`, '');
   }
 
   async function viewTopic(id) {
@@ -171,13 +197,13 @@
     const sec = (S.cat || (S.cat = await api('/catalog'))).sections.find((x) => x.id === t.section);
     const lvTiles = t.levels.map((b, i) => {
       const st = isAdmin() ? (b != null ? levelState(t.levels, i) : 'open') : levelState(t.levels, i);
-      const cls = st === 'locked' ? 'locked' : st === 'open' ? 'open' : 'done';
-      const inner = `<div class="star8">${st === 'locked' ? '🔒' : i + 1}</div><b>${esc(t.levelTitles[i])}</b><div class="stars">${b != null ? stars(starsOf(b)) : '<span class="off">★★★</span>'}</div><div class="sc">${b != null ? b + ' / 10' : (st === 'locked' ? 'مقفلة' : 'جديدة')}</div>`;
+      const cls = st === 'locked' ? 'locked' : st === 'open' ? 'open' : st === 'tried' ? 'tried' : 'done';
+      const inner = `<div class="star8">${st === 'locked' ? '🔒' : i + 1}</div><b>${esc(t.levelTitles[i])}</b><div class="stars">${b != null ? stars(starsOf(b)) : '<span class="off">★★★</span>'}</div><div class="sc">${b != null ? b + ' / 10' : (st === 'locked' ? 'مقفلة' : 'ابدأ')}</div>`;
       return st === 'locked' ? `<div class="lv locked">${inner}</div>` : `<a class="lv ${cls}" href="#/quiz/${esc(id)}/${i + 1}">${inner}</a>`;
     }).join('');
     shell(`<div class="wrap page"><div class="crumbs"><a href="#/">الرئيسية</a> ‹ <a href="#/sec/${esc(t.section)}">${esc(sec?.name || '')}</a> ‹ <span>${esc(t.name)}</span></div>
       <h2>${esc(t.icon || '')} ${esc(t.name)}</h2>
-      <details class="lesson" open><summary>📚 الدرس — اقرأه قبل الاختبار</summary><ul>${t.lesson.map((l) => `<li class="quran" style="font-size:21px;line-height:1.9">${esc(l)}</li>`).join('')}</ul></details>
+      <details class="lesson" ${t.levels.some((b) => b != null) ? '' : 'open'}><summary>📚 الدرس — اقرأه قبل الاختبار</summary><ul>${t.lesson.map((l) => `<li class="quran" style="font-size:21px;line-height:1.9">${esc(l)}</li>`).join('')}</ul></details>
       <div class="section-title"><h2>المراحل العشر</h2></div>
       <p class="muted">تجتاز كل مرحلة بتحقيق ${t.passScore} من 10 فما فوق، فتُفتح المرحلة التالية وتزداد الصعوبة.</p>
       <div class="levels">${lvTiles}</div></div>`, '');
@@ -187,6 +213,7 @@
   let Q = null;
   async function viewQuiz(topic, level) {
     if (!isActive()) return go('#/login');
+    if (Q && !Q.done && Q.topicId === topic && Q.level === level && Q.ans.some((a) => a != null)) return renderQ(); // رجوع إلى اختبار لم يكتمل
     loading();
     try { const d = await api(`/quiz/${encodeURIComponent(topic)}/${level}`); Q = { ...d, topicId: topic, i: 0, ans: d.questions.map(() => null), tmp: null }; }
     catch (e) { toast(e.message); return go('#/topic/' + topic); }
@@ -198,7 +225,9 @@
     if (q.type === 'match') return a.every((x) => x !== null && x !== '') && new Set(a).size === a.length;
     return true;
   }
+  let lastQ = '';
   function renderQ() {
+    const same = lastQ === Q.seed + Q.i; lastQ = Q.seed + Q.i;
     const q = Q.questions[Q.i]; let a = Q.ans[Q.i];
     if (a == null) { if (q.type === 'fill') a = q.tokens.filter((t) => t.blank).map(() => null); else if (q.type === 'order' || q.type === 'word') a = []; else if (q.type === 'match') a = q.left.map(() => null); }
     Q.ans[Q.i] = a;
@@ -226,8 +255,8 @@
       <div class="qcard"><span class="qtype">${TYPE_LABEL[q.type]}</span><div class="qtext">${esc(q.prompt)}</div>${verse}${claim}${body}</div>
       <div class="qnav"><button class="btn ghost" style="color:var(--g7)" data-act="prev" ${Q.i === 0 ? 'disabled' : ''}>السابق</button>
       <button class="btn ${last ? 'green' : ''}" data-act="${last ? 'finish' : 'next'}" ${ready(q, a) ? '' : 'disabled'}>${last ? 'إنهاء وتسليم' : 'التالي'}</button></div>
-    </div></div>`, '');
-    window.scrollTo(0, 0);
+    </div></div>`, 'quiz', same);
+    
   }
   async function finishQuiz() {
     const missing = Q.questions.findIndex((q, k) => !ready(q, Q.ans[k]));
@@ -236,15 +265,15 @@
     loading();
     try {
       const r = await api(`/quiz/${encodeURIComponent(Q.topicId)}/${Q.level}/submit`, { method: 'POST', body: { seed: Q.seed, sig: Q.sig, answers } });
-      S.cat = null; renderResult(r);
-    } catch (e) { toast(e.message); go('#/topic/' + Q.topicId); }
+      S.cat = null; Q.done = true; renderResult(r);
+    } catch (e) { toast(e.message); if (e.status === 0 || e.status >= 500) return renderQ(); /* الأجوبة محفوظة، يعيد التسليم */ Q.done = true; go('#/topic/' + Q.topicId); }
   }
   function renderResult(r) {
     const wrong = r.review.map((x, i) => ({ ...x, n: i + 1 })).filter((x) => !x.ok);
     shell(`<div class="wrap"><div class="result"><div class="qcard">
       <div class="bigstars">${stars(r.stars)}</div><div class="score">${r.score}<span style="font-size:28px;color:var(--muted)"> / ${r.total}</span></div>
       <h2 style="margin-top:8px">${r.passed ? (r.stars === 3 ? 'ما شاء الله! علامة كاملة' : 'أحسنت! اجتزت المرحلة') : 'لم تجتز المرحلة بعد'}</h2>
-      <p class="muted">${r.passed ? (r.hasNext ? 'فُتحت لك المرحلة التالية.' : 'أتممت مراحل هذا الفرع كلها 🎉') : `تحتاج ${S.cfg.passScore} من 10 على الأقل. راجع الدرس وأعد المحاولة.`}</p>
+      <p class="muted">${r.passed ? (r.hasNext ? 'فُتحت لك المرحلة التالية.' : 'أتممت مراحل هذا الفرع كلها 🎉') : `تحتاج ${S.cfg.passScore} من 10 على الأقل. راجع أخطاءك في الأسفل ثم أعد المحاولة.`}</p>
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0">
         ${r.passed && r.hasNext ? `<a class="btn" href="#/quiz/${esc(Q.topicId)}/${Q.level + 1}">المرحلة التالية ←</a>` : ''}
         <a class="btn ${r.passed && r.hasNext ? 'green' : ''}" href="#/quiz/${esc(Q.topicId)}/${Q.level}">أعد المحاولة</a>
@@ -260,6 +289,8 @@
   }
 
   // ───────── الحفظ ─────────
+  const bare = (s) => s.replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+  function bindSearch() { const i = document.getElementById('hq'); if (i) i.oninput = () => { const q = bare(i.value.trim()); document.querySelectorAll('.hlist .hi').forEach((r) => { r.hidden = !!q && !bare(r.querySelector('.nm').firstChild.textContent).includes(q); }); document.querySelectorAll('.hlist .stage').forEach((s) => { s.hidden = !!q; }); }; }
   const GRP = { book: ['📖 وحدات كتاب «سور وآيات فاضلات»', 'بترتيب الكتاب'], full: ['🕌 القرآن الكريم كاملًا', 'باقي السور بترتيب المصحف'] };
   function hifzRows(items, right) {
     let last = '', out = '';
@@ -270,18 +301,20 @@
     return out;
   }
   let hFilter = 'all';
-  async function viewHifz() {
+  async function viewHifz(keep) {
     if (!isActive()) return go('#/login');
-    loading(); const d = await api('/hifz'); const items = d.items;
+    if (!keep) loading(); const d = await api('/hifz'); const items = d.items;
     const c = [0, 0, 0]; items.forEach((i) => c[i.status]++);
     const shown = items.filter((i) => hFilter === 'all' || String(i.status) === hFilter);
     shell(`<div class="wrap page"><div class="crumbs"><a href="#/">الرئيسية</a> ‹ <span>الحفظ</span></div>
-      <h2>🕯️ سور وآيات فاضلات</h2><p class="muted">${isAdmin() ? 'بصفتك مشرفًا، تحدّد حالة حفظك بنفسك من القائمة.' : 'المسؤول هو من يحدّد حالة حفظك لكل وحدة. تابع تقدّمك هنا.'}</p>
+      <h2>🕯️ متابعة الحفظ</h2><p class="muted">${isAdmin() ? 'بصفتك مشرفًا، تحدّد حالة حفظك بنفسك من القائمة.' : 'المسؤول هو من يحدّد حالة حفظك لكل وحدة. تابع تقدّمك هنا.'}</p>
       <div class="summary"><div class="stat"><b>${c[2]}</b><span>محفوظ</span></div><div class="stat"><b>${c[1]}</b><span>قيد الحفظ</span></div><div class="stat"><b>${c[0]}</b><span>لم يبدأ</span></div>
       <div class="stat"><b>${Math.round(c[2] / items.length * 100)}%</b><span>نسبة الإنجاز</span></div></div>
       <div class="bar" style="margin-bottom:18px;height:14px"><i style="width:${Math.round(c[2] / items.length * 100)}%"></i></div>
       <div class="filters">${[['all', 'الكل'], ['2', 'محفوظ'], ['1', 'قيد الحفظ'], ['0', 'لم يبدأ']].map(([k, t]) => `<button class="fl ${hFilter === k ? 'on' : ''}" data-act="hfilter" data-k="${k}">${t}</button>`).join('')}</div>
-      <div class="hlist">${hifzRows(shown, (i) => isAdmin() ? `<select class="mini" data-act="hset" data-uid="${S.me.id}" data-key="${esc(i.key)}">${[0, 1, 2].map((v) => `<option value="${v}" ${i.status === v ? 'selected' : ''}>${STATUS[v]}</option>`).join('')}</select>` : `<span class="badge s${i.status}">${i.status === 2 ? '✓ ' : ''}${STATUS[i.status]}</span>`) || '<p class="muted center">لا توجد وحدات في هذا التصنيف.</p>'}</div></div>`, 'hifz');
+      <input class="i" id="hq" type="search" placeholder="ابحث عن سورة…" aria-label="ابحث عن سورة" style="margin-bottom:12px">
+      <div class="hlist">${hifzRows(shown, (i) => isAdmin() ? `<select class="mini" data-act="hset" data-uid="${S.me.id}" data-key="${esc(i.key)}">${[0, 1, 2].map((v) => `<option value="${v}" ${i.status === v ? 'selected' : ''}>${STATUS[v]}</option>`).join('')}</select>` : `<span class="badge s${i.status}">${i.status === 2 ? '✓ ' : ''}${STATUS[i.status]}</span>`) || '<p class="muted center">لا توجد وحدات في هذا التصنيف.</p>'}</div></div>`, 'hifz', keep);
+    bindSearch();
   }
 
   // ───────── لوحة الشرف ─────────
@@ -354,8 +387,8 @@
     document.getElementById('ulist').innerHTML = `
       ${pend ? `<div class="note warn" style="margin-bottom:12px">يوجد <b>${pend}</b> حساب بانتظار التفعيل.</div>` : ''}
       <div class="toolbar"><input class="i" id="uq" placeholder="بحث بالاسم أو الهاتف" value="${esc(aFilter.q)}"><select class="i" id="ust" style="max-width:180px">${[['all', 'كل الحالات'], ['pending', 'بانتظار التفعيل'], ['active', 'مفعّل'], ['blocked', 'موقوف']].map(([v, t]) => `<option value="${v}" ${aFilter.st === v ? 'selected' : ''}>${t}</option>`).join('')}</select><span class="muted">${list.length} مستخدم</span></div>
-      <div class="tbl-wrap"><table class="t"><thead><tr><th>الاسم</th><th>الهاتف</th><th>الحالة</th><th>النقاط</th><th>المراحل</th><th>الحفظ</th><th>التسجيل</th><th>إجراءات</th></tr></thead><tbody>
-      ${list.map((u) => `<tr><td><a href="#/admin/user/${u.id}"><b>${esc(u.name)}</b></a></td><td dir="ltr">${esc(u.phone)}</td><td><span class="st ${u.status}">${stl[u.status]}</span></td><td>${u.points}</td><td>${u.levels}/${aTotal}</td><td>${u.hifzDone}${u.hifzDoing ? ` <span class="muted small">(+${u.hifzDoing})</span>` : ''}</td><td class="small">${fmtDate(u.createdAt)}</td>
+      <div class="tbl-wrap users"><table class="t"><thead><tr><th>الاسم</th><th>الهاتف</th><th>الحالة</th><th>النقاط</th><th>المراحل</th><th>الحفظ</th><th>التسجيل</th><th>إجراءات</th></tr></thead><tbody>
+      ${list.map((u) => `<tr><td><a href="#/admin/user/${u.id}"><b>${esc(u.name)}</b></a></td><td dir="ltr">${esc(u.phone)}</td><td><span class="st ${u.status}">${stl[u.status]}</span></td><td data-l="النقاط">${u.points}</td><td data-l="المراحل">${u.levels}</td><td data-l="الحفظ">${u.hifzDone}${u.hifzDoing ? ` <span class="muted small">(+${u.hifzDoing})</span>` : ''}</td><td class="small" data-l="التسجيل">${fmtDate(u.createdAt)}</td>
       <td><div class="acts">${u.status !== 'active' ? `<button class="btn green sm" data-act="ustatus" data-id="${u.id}" data-v="active">تفعيل</button>` : `<button class="btn sm" data-act="ustatus" data-id="${u.id}" data-v="blocked">إيقاف</button>`}<a class="btn sm" href="#/admin/user/${u.id}">التفاصيل</a><button class="btn sm" data-act="uedit" data-id="${u.id}">تعديل</button><button class="btn sm" data-act="upw" data-id="${u.id}">كلمة سر جديدة</button><button class="btn danger sm" data-act="udel" data-id="${u.id}">حذف</button></div></td></tr>`).join('') || '<tr><td colspan="8" class="center muted">لا يوجد مستخدمون.</td></tr>'}
       </tbody></table></div>`;
     document.getElementById('uq').oninput = (e) => { aFilter.q = e.target.value; const pos = e.target.selectionStart; paintUsers(); const i = document.getElementById('uq'); i.focus(); i.setSelectionRange(pos, pos); };
@@ -376,9 +409,11 @@
       ${secs}
       <div class="section-title"><h2 style="font-size:24px">🕯️ متابعة الحفظ</h2></div>
       <div class="toolbar"><span>تعيين الكل إلى:</span><select class="mini" id="hall">${opt(-1)}<option value="" selected>—</option></select></div>
+      <input class="i" id="hq" type="search" placeholder="ابحث عن سورة…" aria-label="ابحث عن سورة" style="margin-bottom:12px">
       <div class="hlist">${hifzRows(d.hifz, (i) => `<select class="mini" data-act="hset" data-uid="${u.id}" data-key="${esc(i.key)}">${opt(i.status)}</select>`)}</div></div>`, 'admin');
+    bindSearch();
     const all = document.getElementById('hall');
-    all.onchange = async (e) => { if (e.target.value === '') return; await api(`/admin/users/${u.id}/hifz`, { method: 'POST', body: { keys: d.hifz.map((i) => i.key), status: Number(e.target.value) } }); toast('تم التحديث ✔'); viewAdminUser(id); };
+    all.onchange = async (e) => { if (e.target.value === '') return; if (!confirm('سيتغيّر حال كل السور (' + d.hifz.length + ') دفعة واحدة. متأكد؟')) { e.target.value = ''; return; } await api(`/admin/users/${u.id}/hifz`, { method: 'POST', body: { keys: d.hifz.map((i) => i.key), status: Number(e.target.value) } }); toast('تم التحديث ✔'); viewAdminUser(id); };
   }
 
   // ───────── الأحداث ─────────
@@ -393,11 +428,11 @@
       else if (act === 'unfill') { Q.ans[Q.i][Number(el.dataset.b)] = null; renderQ(); }
       else if (act === 'totray') { Q.ans[Q.i].push(Number(el.dataset.k)); renderQ(); }
       else if (act === 'untray') { Q.ans[Q.i].splice(Number(el.dataset.p), 1); renderQ(); }
-      else if (act === 'hfilter') { hFilter = el.dataset.k; viewHifz(); }
+      else if (act === 'hfilter') { hFilter = el.dataset.k; viewHifz(true); }
       else if (act === 'togAuto') { const on = !el.classList.contains('on'); await api('/admin/settings', { method: 'POST', body: { auto_activate: on } }); el.classList.toggle('on', on); toast(on ? 'الحسابات الجديدة تُفعَّل تلقائيًا' : 'الحسابات الجديدة تنتظر تفعيلك'); }
       else if (act === 'togLb') { const on = !el.classList.contains('on'); await api('/admin/settings', { method: 'POST', body: { leaderboard_public: on } }); el.classList.toggle('on', on); S.cfg.leaderboard = on; toast(on ? 'لوحة الشرف ظاهرة للمستخدمين' : 'لوحة الشرف مخفية عن المستخدمين'); }
       else if (act === 'ustatus') { await api(`/admin/users/${el.dataset.id}/status`, { method: 'POST', body: { status: el.dataset.v } }); const u = aUsers.find((x) => x.id == el.dataset.id); u.status = el.dataset.v; paintUsers(); toast('تم ✔'); }
-      else if (act === 'upw') { const r = await api(`/admin/users/${el.dataset.id}/password`, { method: 'POST', body: {} }); modal(`<h3>كلمة سر جديدة</h3><p class="muted">سلّمها للمستخدم، ولن تظهر مرة أخرى:</p><div class="pwbox">${esc(r.password)}</div><p class="center"><button class="btn green" data-act="close">تم</button></p>`); }
+      else if (act === 'upw') { if (!confirm('ستتغيّر كلمة سر هذا المستخدم ويخرج من كل أجهزته. متأكد؟')) return; const r = await api(`/admin/users/${el.dataset.id}/password`, { method: 'POST', body: {} }); modal(`<h3>كلمة سر جديدة</h3><p class="muted">سلّمها للمستخدم، ولن تظهر مرة أخرى:</p><div class="pwbox">${esc(r.password)}</div><p class="center"><button class="btn green" data-act="close">تم</button></p>`); }
       else if (act === 'uedit') { const u = aUsers.find((x) => x.id == el.dataset.id); editModal(u, (f) => { u.name = f.name; u.phone = f.phone.replace(/\D/g, ''); paintUsers(); viewAdmin('users'); }); }
       else if (act === 'uedit2') { const d = await api('/admin/users/' + el.dataset.id); editModal(d.user, () => viewAdminUser(el.dataset.id)); }
       else if (act === 'delme') {
@@ -416,7 +451,7 @@
   document.addEventListener('change', async (e) => {
     const el = e.target.closest('[data-act]'); if (!el) return;
     if (el.dataset.act === 'match') { const a = Q.ans[Q.i]; a[Number(el.dataset.k)] = el.value === '' ? null : Number(el.value); renderQ(); }
-    if (el.dataset.act === 'hset') { try { await api(`/admin/users/${el.dataset.uid}/hifz`, { method: 'POST', body: { key: el.dataset.key, status: Number(el.value) } }); el.closest('.hi').className = 'hi s' + el.value; toast('تم الحفظ ✔'); if (location.hash === '#/hifz') setTimeout(viewHifz, 400); } catch (x) { toast(x.message); } }
+    if (el.dataset.act === 'hset') { try { await api(`/admin/users/${el.dataset.uid}/hifz`, { method: 'POST', body: { key: el.dataset.key, status: Number(el.value) } }); el.closest('.hi').className = 'hi s' + el.value; toast('تم الحفظ ✔'); if (location.hash === '#/hifz') viewHifz(true); } catch (x) { toast(x.message); } }
   });
   function editModal(u, done) {
     modal(`<h3>تعديل بيانات المستخدم</h3><form class="f" style="padding:0" id="editf">
@@ -435,7 +470,7 @@
   // ───────── التوجيه ─────────
   async function loadMe() { const d = await api('/me'); S.me = d.user; S.cfg.leaderboard = d.leaderboard; S.cfg.passScore = d.passScore; }
   async function route() {
-    document.querySelector('.modal')?.remove();
+    document.querySelectorAll('.modal,.confetti').forEach((x) => x.remove());
     const h = (location.hash || '#/').slice(2); const p = h.split('/').map(decodeURIComponent);
     try {
       if (!S.pub) S.pub = await api('/public');

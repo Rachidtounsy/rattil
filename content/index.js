@@ -6,12 +6,14 @@ require('./legacy-hifz.js');
 const legacy = globalThis.window;
 const hifzLegacy = globalThis.window;
 
+const extra = require('./extra-tajweed.js');
 function fromLegacyCard(card, level) {
   const facts = [], tl = [];
   for (const q of card.qs) {
     if (q.t === 'm') facts.push({ q: q.q, a: q.c, w: q.w, ay: q.ay || null });
     else if (q.t === 't') tl.push([q.q, q.a]);
   }
+  for (const [q, a, ...w] of extra[card.id] || []) facts.push({ q, a, w, ay: null });
   return {
     id: 'tj-' + card.id, name: card.title, stage: level.name, stageSub: level.sub, icon: level.emoji,
     desc: '', lesson: card.lesson, facts, tl
