@@ -431,3 +431,7 @@ body.quizing .ftr{display:none}
 .btn.danger.sm,.btn.green.sm,.btn.sm{box-shadow:none}
 @media(max-width:720px){.users table.t td{border-bottom:0}.users table.t tr:hover td{background:none}.users table.t td[data-l],.users table.t tr:hover td[data-l]{background:var(--sand)}}
 .bayt{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 34px;text-align:center;font-family:var(--quran);font-size:22px;color:var(--g8);margin:0 0 20px;padding:12px 16px;border-block:1px solid var(--line)}.bayt small{flex-basis:100%;font-family:var(--ui);font-size:14px;color:var(--muted)}
+/* خط مصحف ورش — مجمع الملك فهد لطباعة المصحف الشريف (يُوزَّع بلا تعديل) */
+@font-face{font-family:"Mushaf Warsh";src:url("/fonts/KFGQPC-Warsh-V30.ttf") format("truetype");font-display:swap;unicode-range:U+0020,U+0600-06FF,U+0870-08FF,U+200C-200F} /* القوسان ﴿ ﴾ من خط آخر: ﴾ في هذا الخط رقم آية */
+.mushaf{font-family:"Mushaf Warsh","Amiri Quran",var(--quran);font-size:1.12em;line-height:2}
+.hero .ayah .mushaf,.verse .mushaf{font-size:1em}.verse .quran.mushaf{font-size:29px;line-height:2.1}

@@ -1,6 +1,7 @@
-const { sections } = require('../content');
+const { sections, missingAyat } = require('../content');
 const { makeQuiz, gradeOne, blueprints } = require('../lib/gen');
-let bad = 0, topics = 0, total = 0;
+for (const a of missingAyat) console.log('! آية بلا نص عثماني في ayat-warsh.json:', a);
+let bad = missingAyat.size, topics = 0, total = 0;
 for (const s of sections) for (const t of s.topics) {
   topics++;
   if (t.facts.length < 8) { console.log('! قليل الحقائق', t.id, t.facts.length); bad++; }

@@ -2,6 +2,8 @@
 (() => {
   const $app = document.getElementById('app');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // الآيات بين ﴿ ﴾ تُعرض بخط المصحف
+  const ux = (s) => esc(s).replace(/﴿[^﴾]*﴾/g, (m) => `<span class="mushaf">${m}</span>`);
   const S = { me: null, cfg: { leaderboard: false, passScore: 8 }, pub: null, cat: null };
 
   const STAR8 = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="#e8c874"><rect x="14" y="14" width="36" height="36"/><rect x="14" y="14" width="36" height="36" transform="rotate(45 32 32)"/></g><circle cx="32" cy="32" r="9" fill="#0b3b2e"/><circle cx="32" cy="32" r="4" fill="#e8c874"/></svg>';
@@ -71,7 +73,7 @@
       <nav class="nav">${nav}</nav></div></header>
     <main>${body}</main>
     <footer class="ftr"><div class="wrap">
-      <div><h4>رتّل</h4><p class="quran" style="margin:0">﴿وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا﴾</p><p class="small">منصة مغربية لتعلّم التجويد برواية ورش والعقيدة الأشعرية والفقه المالكي والتصوف السني، مع متابعة الحفظ بإشراف المسؤول.</p></div>
+      <div><h4>رتّل</h4><p class="quran" style="margin:0"><span class="mushaf">﴿وَرَتِّلِ ࡴ۬لْقُرْءَانَ تَرْتِيلاً﴾</span></p><p class="small">منصة مغربية لتعلّم التجويد برواية ورش والعقيدة الأشعرية والفقه المالكي والتصوف السني، مع متابعة الحفظ بإشراف المسؤول.</p></div>
       <div><h4>الأقسام</h4>${(S.pub?.sections || []).map((s) => `<a href="${isActive() ? '#/sec/' + s.id : '#/register'}">${esc(s.icon)} ${esc(s.name)}</a>`).join('')}</div>
       <div><h4>روابط</h4><a href="#/">الرئيسية</a>${m ? '<a href="#/me">حسابي</a>' : '<a href="#/login">تسجيل الدخول</a><a href="#/register">إنشاء حساب</a>'}</div>
       <div class="copy">${installBtn()}صُنع بمحبّة للقرآن الكريم — اللهم اجعله ربيع قلوبنا</div></div></footer>${tabbar(active)}`;
@@ -119,7 +121,7 @@
     }).join('');
     shell(`
     <section class="hero ${isActive() ? 'mini' : ''}"><div class="wrap">
-      <div><div class="ayah">﴿وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا﴾</div><h1>رتّل</h1>${greet}<div class="actions">${cta}</div></div>
+      <div><div class="ayah"><span class="mushaf">﴿وَرَتِّلِ ࡴ۬لْقُرْءَانَ تَرْتِيلاً﴾</span></div><h1>رتّل</h1>${greet}<div class="actions">${cta}</div></div>
       <div class="arch">${STAR8}<div class="cap">اقرأ</div></div></div></section>
     <div class="wrap">
       ${S.me && !isActive() ? `<div class="note warn" style="margin-top:-40px;position:relative">${S.me.status === 'blocked' ? 'تم إيقاف حسابك. تواصل مع المسؤول.' : 'حسابك في انتظار التفعيل من المسؤول.'}</div>` : ''}
@@ -204,7 +206,7 @@
     }).join('');
     shell(`<div class="wrap page"><div class="crumbs"><a href="#/">الرئيسية</a> ‹ <a href="#/sec/${esc(t.section)}">${esc(sec?.name || '')}</a> ‹ <span>${esc(t.name)}</span></div>
       <h2>${esc(t.icon || '')} ${esc(t.name)}</h2>
-      <details class="lesson" ${t.levels.some((b) => b != null) ? '' : 'open'}><summary>📚 الدرس — اقرأه قبل الاختبار</summary><ul>${t.lesson.map((l) => `<li class="quran" style="font-size:21px;line-height:1.9">${esc(l)}</li>`).join('')}</ul></details>
+      <details class="lesson" ${t.levels.some((b) => b != null) ? '' : 'open'}><summary>📚 الدرس — اقرأه قبل الاختبار</summary><ul>${t.lesson.map((l) => `<li class="quran" style="font-size:21px;line-height:1.9">${ux(l)}</li>`).join('')}</ul></details>
       <div class="section-title"><h2>المراحل العشر</h2></div>
       <p class="muted">تجتاز كل مرحلة بتحقيق ${t.passScore} من 10 فما فوق، فتُفتح المرحلة التالية وتزداد الصعوبة.</p>
       <div class="levels">${lvTiles}</div></div>`, '');
@@ -232,13 +234,13 @@
     const q = Q.questions[Q.i]; let a = Q.ans[Q.i];
     if (a == null) { if (q.type === 'fill') a = q.tokens.filter((t) => t.blank).map(() => null); else if (q.type === 'order' || q.type === 'word') a = []; else if (q.type === 'match') a = q.left.map(() => null); }
     Q.ans[Q.i] = a;
-    const verse = q.ay ? `<div class="verse"><div class="quran">${esc(q.ay.v).replace(esc(q.ay.hl), `<mark>${esc(q.ay.hl)}</mark>`)}</div>${q.ay.ref ? `<small>سورة ${esc(q.ay.ref)}</small>` : ''}</div>` : '';
-    const claim = q.claim ? `<div class="claim">${q.type === 'tf' ? 'الإجابة المقترحة: ' : ''}«${esc(q.claim)}»</div>` : '';
+    const verse = q.ay ? `<div class="verse"><div class="quran mushaf">${esc(q.ay.v).replace(esc(q.ay.hl), `<mark>${esc(q.ay.hl)}</mark>`)}</div>${q.ay.ref ? `<small>سورة ${esc(q.ay.ref)}</small>` : ''}</div>` : '';
+    const claim = q.claim ? `<div class="claim">${q.type === 'tf' ? 'الإجابة المقترحة: ' : ''}«${ux(q.claim)}»</div>` : '';
     let body = '';
-    if (['mcq', 'rev', 'tf'].includes(q.type)) body = `<div class="opts ${q.type === 'tf' ? 'tf' : ''}">${q.options.map((o, k) => `<button class="opt ${a === k ? 'sel' : ''}" data-act="pick" data-k="${k}"><i>${q.type === 'tf' ? (k ? '✗' : '✓') : 'أبجد'[k] || k + 1}</i><span>${esc(o)}</span></button>`).join('')}</div>`;
+    if (['mcq', 'rev', 'tf'].includes(q.type)) body = `<div class="opts ${q.type === 'tf' ? 'tf' : ''}">${q.options.map((o, k) => `<button class="opt ${a === k ? 'sel' : ''}" data-act="pick" data-k="${k}"><i>${q.type === 'tf' ? (k ? '✗' : '✓') : 'أبجد'[k] || k + 1}</i><span>${ux(o)}</span></button>`).join('')}</div>`;
     else if (q.type === 'fill') {
       let bi = 0;
-      const sent = q.tokens.map((t) => t.blank ? `${esc(t.pre)}<span class="slot ${a[bi] ? 'filled' : ''}" data-act="unfill" data-b="${bi}">${a[bi++] ? esc(a[bi - 1]) : ''}</span>${esc(t.post)}` : esc(t.text)).join(' ');
+      const sent = q.tokens.map((t) => t.blank ? `${esc(t.pre)}<span class="slot ${a[bi] ? 'filled' : ''}" data-act="unfill" data-b="${bi}">${a[bi++] ? esc(a[bi - 1]) : ''}</span>${esc(t.post)}` : t.q ? `<span class="mushaf">${esc(t.text)}</span>` : esc(t.text)).join(' ');
       const usedCount = {}; a.forEach((w) => w && (usedCount[w] = (usedCount[w] || 0) + 1));
       const seen = {};
       body = `<div class="sentence">${sent}</div><div class="chips">${q.bank.map((w, k) => { seen[w] = (seen[w] || 0) + 1; const used = seen[w] <= (usedCount[w] || 0); return `<button class="chip ${used ? 'used' : ''}" data-act="bank" data-k="${k}">${esc(w)}</button>`; }).join('')}</div>`;
@@ -253,7 +255,7 @@
     shell(`<div class="wrap"><div class="quiz">
       <div class="crumbs"><a href="#/topic/${esc(Q.topicId)}">‹ ${esc(Q.topic.name)}</a> · المرحلة ${Q.level} — ${esc(Q.title)}</div>
       <div class="qhead"><div class="prog">${Q.questions.map((_, k) => `<i class="${k === Q.i ? 'cur' : ready(Q.questions[k], Q.ans[k]) ? 'on' : ''}"></i>`).join('')}</div><b>${Q.i + 1}/${Q.questions.length}</b></div>
-      <div class="qcard"><span class="qtype">${TYPE_LABEL[q.type]}</span><div class="qtext">${esc(q.prompt)}</div>${verse}${claim}${body}</div>
+      <div class="qcard"><span class="qtype">${TYPE_LABEL[q.type]}</span><div class="qtext">${ux(q.prompt)}</div>${verse}${claim}${body}</div>
       <div class="qnav"><button class="btn ghost" style="color:var(--g7)" data-act="prev" ${Q.i === 0 ? 'disabled' : ''}>السابق</button>
       <button class="btn ${last ? 'green' : ''}" data-act="${last ? 'finish' : 'next'}" ${ready(q, a) ? '' : 'disabled'}>${last ? 'إنهاء وتسليم' : 'التالي'}</button></div>
     </div></div>`, 'quiz', same);
@@ -279,7 +281,7 @@
         ${r.passed && r.hasNext ? `<a class="btn" href="#/quiz/${esc(Q.topicId)}/${Q.level + 1}">المرحلة التالية ←</a>` : ''}
         <a class="btn ${r.passed && r.hasNext ? 'green' : ''}" href="#/quiz/${esc(Q.topicId)}/${Q.level}">أعد المحاولة</a>
         <a class="btn ghost" style="color:var(--g7)" href="#/topic/${esc(Q.topicId)}">مراحل الفرع</a></div>
-      ${wrong.length ? `<h3 style="text-align:start;margin-top:18px">مراجعة الأخطاء</h3><div class="rev">${wrong.map((w) => `<div class="it"><div>${w.n}. ${esc(w.prompt)}${w.claim ? ` <span class="muted">«${esc(w.claim)}»</span>` : ''}</div><div style="white-space:pre-line"><b>✔ ${esc(w.correct)}</b></div></div>`).join('')}</div>` : ''}
+      ${wrong.length ? `<h3 style="text-align:start;margin-top:18px">مراجعة الأخطاء</h3><div class="rev">${wrong.map((w) => `<div class="it"><div>${w.n}. ${ux(w.prompt)}${w.claim ? ` <span class="muted">«${ux(w.claim)}»</span>` : ''}</div><div style="white-space:pre-line"><b>✔ ${ux(w.correct)}</b></div></div>`).join('')}</div>` : ''}
     </div></div></div>`, '');
     if (r.passed) confetti();
   }
