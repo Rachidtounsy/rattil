@@ -71,7 +71,7 @@
       <nav class="nav">${nav}</nav></div></header>
     <main>${body}</main>
     <footer class="ftr"><div class="wrap">
-      <div><h4>رتّل</h4><p class="quran" style="margin:0">﴿وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا﴾</p><p class="small">منصة لتعلّم التجويد وعلوم القرآن والفقه والحديث والمعاملات والسيرة، مع متابعة الحفظ بإشراف المسؤول.</p></div>
+      <div><h4>رتّل</h4><p class="quran" style="margin:0">﴿وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا﴾</p><p class="small">منصة مغربية لتعلّم التجويد برواية ورش والعقيدة الأشعرية والفقه المالكي والتصوف السني، مع متابعة الحفظ بإشراف المسؤول.</p></div>
       <div><h4>الأقسام</h4>${(S.pub?.sections || []).map((s) => `<a href="${isActive() ? '#/sec/' + s.id : '#/register'}">${esc(s.icon)} ${esc(s.name)}</a>`).join('')}</div>
       <div><h4>روابط</h4><a href="#/">الرئيسية</a>${m ? '<a href="#/me">حسابي</a>' : '<a href="#/login">تسجيل الدخول</a><a href="#/register">إنشاء حساب</a>'}</div>
       <div class="copy">${installBtn()}صُنع بمحبّة للقرآن الكريم — اللهم اجعله ربيع قلوبنا</div></div></footer>${tabbar(active)}`;
@@ -100,7 +100,7 @@
   async function viewHome() {
     if (isActive()) { try { S.cat = await api('/catalog'); } catch { } }
     const tipDay = TIPS[Math.floor(Date.now() / 864e5) % TIPS.length];
-    const greet = isActive() ? `<p>مرحبًا بك يا <b>${esc(S.me.name.split(' ')[0])}</b>، بارك الله في وقتك.</p>` : '<p>ابدأ رحلتك مع كتاب الله: قواعد التجويد، علوم القرآن، الفقه، الحديث، المعاملات والسيرة النبوية — اختبارات متدرجة، ومتابعة للحفظ، ولوحة شرف تحفّزك.</p>';
+    const greet = isActive() ? `<p>مرحبًا بك يا <b>${esc(S.me.name.split(' ')[0])}</b>، بارك الله في وقتك.</p>` : '<p>ابدأ رحلتك مع كتاب الله: التجويد برواية ورش، العقيدة الأشعرية، الفقه المالكي، التصوف السني، الحديث والسيرة — اختبارات متدرجة، ومتابعة للحفظ.</p>';
     let cta = '';
     if (!S.me) cta = '<a class="btn" href="#/register">أنشئ حسابك</a><a class="btn ghost" href="#/login">لدي حساب</a>';
     else if (!isActive()) cta = '<a class="btn" href="#/pending">حالة الحساب</a>';
@@ -124,6 +124,7 @@
     <div class="wrap">
       ${S.me && !isActive() ? `<div class="note warn" style="margin-top:-40px;position:relative">${S.me.status === 'blocked' ? 'تم إيقاف حسابك. تواصل مع المسؤول.' : 'حسابك في انتظار التفعيل من المسؤول.'}</div>` : ''}
       <div class="section-title"><svg class="ornament" viewBox="0 0 64 64"><g fill="#c8962e"><rect x="14" y="14" width="36" height="36"/><rect x="14" y="14" width="36" height="36" transform="rotate(45 32 32)"/></g></svg><h2>بطائق التعلّم</h2></div>
+      <div class="bayt"><span>في عقدِ الأشعري وفقهِ مالكْ</span><span>وفي طريقةِ الجُنيدِ السّالكْ</span><small>عبد الواحد بن عاشر — المرشد المعين</small></div>
       <div class="cards">${cards}</div>
       ${isActive() ? '' : `<div class="section-title"><h2>كيف تعمل المنصة؟</h2></div>
       <div class="steps">

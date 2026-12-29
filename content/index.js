@@ -32,14 +32,18 @@ function fromNew(t, prefix) {
 const sections = [
   {
     id: 'tajweed', name: 'قواعد التجويد', icon: '📖', color: 'emerald',
-    desc: 'من المرحلة الأولى إلى الإتقان — برواية ورش عن نافع',
+    desc: 'من المرحلة الأولى إلى الإتقان — برواية ورش عن نافع من طريق الأزرق',
     topics: legacy.LEVELS.flatMap(l => l.cards.filter(c => !c.mix && c.qs.length).map(c => fromLegacyCard(c, l)))
   },
   { id: 'quran', name: 'علوم القرآن', icon: '🌙', color: 'indigo', desc: 'نزوله وجمعه وفضائله وتدبره',
     topics: require('./sections-quran.js').map(t => fromNew(t, 'q')) },
   { id: 'hifz', name: 'الحفظ', icon: '🕯️', color: 'gold', kind: 'hifz', desc: 'سور وآيات فاضلات — يتابعها المشرف معك', topics: [] },
-  { id: 'fiqh', name: 'الفقه', icon: '⚖️', color: 'terracotta', desc: 'الطهارة والصلاة والصيام والزكاة والحج على المذهب المالكي',
+  { id: 'aqida', name: 'العقيدة الأشعرية', icon: '☀️', color: 'indigo', desc: 'على ما في المرشد المعين وأم البراهين',
+    topics: require('./sections-aqida.js').map(t => fromNew(t, 'aq')) },
+  { id: 'fiqh', name: 'الفقه المالكي', icon: '⚖️', color: 'terracotta', desc: 'الطهارة والصلاة والصيام والزكاة والحج على مذهب الإمام مالك',
     topics: require('./sections-fiqh.js').map(t => fromNew(t, 'f')) },
+  { id: 'tasawwuf', name: 'التصوف السني', icon: '📿', color: 'olive', desc: 'تزكية النفس على طريقة الجنيد السالك',
+    topics: require('./sections-tasawwuf.js').map(t => fromNew(t, 'ts')) },
   { id: 'hadith', name: 'الحديث', icon: '📜', color: 'teal', desc: 'المصطلح وكتب السنة وأحاديث مختارة',
     topics: require('./sections-hadith.js').map(t => fromNew(t, 'h')) },
   { id: 'muamalat', name: 'المعاملات', icon: '🤝', color: 'sand', desc: 'البيع والربا والقرض والإجارة وأخلاق التجارة',
